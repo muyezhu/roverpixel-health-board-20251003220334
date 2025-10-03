@@ -21,3 +21,6 @@ VENV/
 # OS specific
 .DS_Store
 Thumbs.db
+
+# Application data
+health_data.json

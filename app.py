@@ -1,5 +1,7 @@
 from flask import Flask, jsonify, request, render_template
 import datetime
+import json
+import os
 
 app = Flask(__name__)
 
@@ -110,6 +112,49 @@ def update_item_api(category_name, item_name):
     item['last_updated'] = datetime.datetime.utcnow().isoformat() + 'Z'
 
     return jsonify({item_name: item})
+
+@app.route('/api/checkpoint', methods=['POST'])
+def checkpoint_api():
+    """API endpoint to save current health data to health_data.json file."""
+    try:
+        with open('health_data.json', 'w') as f:
+            json.dump(health_data, f, indent=2)
+        return jsonify({"message": "Health data checkpointed successfully", "file": "health_data.json"}), 200
+    except Exception as e:
+        return jsonify({"error": f"Failed to checkpoint data: {str(e)}"}), 500
+
+@app.route('/api/restore', methods=['POST'])
+def restore_api():
+    """API endpoint to restore health data from health_data.json file."""
+    global health_data
+    
+    if not os.path.exists('health_data.json'):
+        return jsonify({"error": "Checkpoint file 'health_data.json' not found"}), 404
+    
+    try:
+        with open('health_data.json', 'r') as f:
+            loaded_data = json.load(f)
+        
+        # Validate the loaded data structure
+        if not isinstance(loaded_data, dict):
+            return jsonify({"error": "Invalid data format in checkpoint file"}), 400
+        
+        # Replace the current health_data with loaded data
+        health_data = loaded_data
+        
+        # Count items for reporting
+        category_count = len(health_data)
+        item_count = sum(len(items) for items in health_data.values())
+        
+        return jsonify({
+            "message": "Health data restored successfully",
+            "categories": category_count,
+            "total_items": item_count
+        }), 200
+    except json.JSONDecodeError as e:
+        return jsonify({"error": f"Invalid JSON in checkpoint file: {str(e)}"}), 400
+    except Exception as e:
+        return jsonify({"error": f"Failed to restore data: {str(e)}"}), 500
 
 if __name__ == '__main__':
     # Ensure Flask runs on 0.0.0.0 to be accessible externally if needed (e.g. in a container)

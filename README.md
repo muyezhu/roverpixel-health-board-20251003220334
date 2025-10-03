@@ -147,6 +147,31 @@ The base URL for the API is `http://localhost:5000/api`.
 -   **Success Response (200 OK):** `{"message": "Item '<item_name>' from category '<category_name>' deleted successfully"}`
 -   **Error Response (404 Not Found):** If category or item does not exist.
 
+### Data Persistence
+
+#### Checkpoint Health Data
+-   **URL:** `/checkpoint`
+-   **Method:** `POST`
+-   **Description:** Saves the current health data to a file named `health_data.json` in the application directory.
+-   **Success Response (200 OK):** `{"message": "Health data checkpointed successfully", "file": "health_data.json"}`
+-   **Error Response (500 Internal Server Error):** If the checkpoint operation fails.
+
+#### Restore Health Data
+-   **URL:** `/restore`
+-   **Method:** `POST`
+-   **Description:** Restores health data from the `health_data.json` file, replacing the current in-memory data.
+-   **Success Response (200 OK):** 
+    ```json
+    {
+      "message": "Health data restored successfully",
+      "categories": 3,
+      "total_items": 10
+    }
+    ```
+-   **Error Response (404 Not Found):** If `health_data.json` does not exist.
+-   **Error Response (400 Bad Request):** If the checkpoint file contains invalid JSON or data format.
+-   **Error Response (500 Internal Server Error):** If the restore operation fails.
+
 ## Frontend
 
 -   The frontend is served by Flask from `templates/index.html`.
@@ -158,6 +183,9 @@ The base URL for the API is `http://localhost:5000/api`.
 
 -   `setup_dashboard.sh`: Initializes a set of common categories and items.
 -   `update_status_examples.sh`: Updates the statuses of some of the pre-initialized items to demonstrate different states.
+-   `checkpoint_restore_example.sh`: Demonstrates how to use the checkpoint and restore API endpoints.
+-   `test_checkpoint_restore.py`: A Python test script that thoroughly tests the checkpoint/restore functionality.
+
 Make sure these scripts are executable (`chmod +x *.sh`).
 
 ## Running Tests
