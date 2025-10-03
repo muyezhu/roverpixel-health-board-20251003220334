@@ -1,5 +1,7 @@
 from flask import Flask, jsonify, request, render_template
 import datetime
+import json
+import os
 
 app = Flask(__name__)
 
@@ -10,6 +12,8 @@ app = Flask(__name__)
 #     }
 # }
 health_data = {}
+
+DATA_FILE = os.path.join(os.path.dirname(__file__), 'health_data.json')
 
 def get_default_item_status():
     """Returns the default status dictionary for a new item."""
@@ -110,6 +114,38 @@ def update_item_api(category_name, item_name):
     item['last_updated'] = datetime.datetime.utcnow().isoformat() + 'Z'
 
     return jsonify({item_name: item})
+
+@app.route('/api/checkpoint', methods=['POST'])
+def checkpoint_health_data():
+    """API endpoint to persist the current health data to disk."""
+    try:
+        with open(DATA_FILE, 'w', encoding='utf-8') as data_file:
+            json.dump(health_data, data_file, indent=2)
+    except OSError as exc:
+        return jsonify({"error": f"Failed to write checkpoint: {exc}"}), 500
+
+    return jsonify({"message": "Health data checkpointed successfully"}), 200
+
+
+@app.route('/api/restore', methods=['POST'])
+def restore_health_data():
+    """API endpoint to restore health data from the checkpoint on disk."""
+    if not os.path.exists(DATA_FILE):
+        return jsonify({"error": "Checkpoint file not found"}), 404
+
+    try:
+        with open(DATA_FILE, 'r', encoding='utf-8') as data_file:
+            restored_data = json.load(data_file)
+    except (OSError, json.JSONDecodeError) as exc:
+        return jsonify({"error": f"Failed to restore checkpoint: {exc}"}), 500
+
+    if not isinstance(restored_data, dict):
+        return jsonify({"error": "Checkpoint data is invalid"}), 400
+
+    health_data.clear()
+    health_data.update(restored_data)
+
+    return jsonify({"message": "Health data restored successfully"}), 200
 
 if __name__ == '__main__':
     # Ensure Flask runs on 0.0.0.0 to be accessible externally if needed (e.g. in a container)

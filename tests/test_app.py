@@ -27,6 +27,8 @@ class TestAppAPI(unittest.TestCase):
     def tearDown(self):
         """Clean up after each test."""
         self.patcher_datetime.stop()
+        if os.path.exists(main_app.DATA_FILE):
+            os.remove(main_app.DATA_FILE)
 
     def _get_expected_timestamp(self):
         # Access the configured return value through the mocked class structure
@@ -198,6 +200,44 @@ class TestAppAPI(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json, {})
         self.assertEqual(main_app.health_data, {})
+
+    def test_checkpoint_persists_health_data(self):
+        self.client.post('/api/categories', json={'category_name': 'Cat1'})
+        self.client.post('/api/categories/Cat1/items', json={'item_name': 'Item1'})
+        update_payload = {"status": "passing", "message": "All good", "url": "http://example.com"}
+        self.client.put('/api/categories/Cat1/items/Item1', json=update_payload)
+
+        response = self.client.post('/api/checkpoint')
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(os.path.exists(main_app.DATA_FILE))
+
+        with open(main_app.DATA_FILE, 'r', encoding='utf-8') as saved_file:
+            saved_data = json.load(saved_file)
+
+        self.assertEqual(saved_data, main_app.health_data)
+
+    def test_restore_reloads_health_data(self):
+        sample_data = {
+            "Cat1": {
+                "Item1": {
+                    "status": "passing",
+                    "last_updated": "2023-01-01T12:00:00Z",
+                    "message": "All good",
+                    "url": "http://example.com"
+                }
+            }
+        }
+
+        with open(main_app.DATA_FILE, 'w', encoding='utf-8') as saved_file:
+            json.dump(sample_data, saved_file)
+
+        response = self.client.post('/api/restore')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(main_app.health_data, sample_data)
+
+    def test_restore_missing_file(self):
+        response = self.client.post('/api/restore')
+        self.assertEqual(response.status_code, 404)
 
 if __name__ == '__main__':
     unittest.main()
