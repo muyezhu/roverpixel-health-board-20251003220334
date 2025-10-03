@@ -1,5 +1,6 @@
 from flask import Flask, jsonify, request, render_template
 import datetime
+import json
 
 app = Flask(__name__)
 
@@ -110,6 +111,29 @@ def update_item_api(category_name, item_name):
     item['last_updated'] = datetime.datetime.utcnow().isoformat() + 'Z'
 
     return jsonify({item_name: item})
+
+@app.route('/api/checkpoint', methods=['POST'])
+def checkpoint():
+    """Saves the current health_data to a file."""
+    try:
+        with open('health_data.json', 'w') as f:
+            json.dump(health_data, f, indent=4)
+        return jsonify({"message": "Data saved successfully."}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/restore', methods=['POST'])
+def restore():
+    """Restores the health_data from a file."""
+    global health_data
+    try:
+        with open('health_data.json', 'r') as f:
+            health_data = json.load(f)
+        return jsonify({"message": "Data restored successfully."}), 200
+    except FileNotFoundError:
+        return jsonify({"error": "No data file found to restore."}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
     # Ensure Flask runs on 0.0.0.0 to be accessible externally if needed (e.g. in a container)
